@@ -1,0 +1,76 @@
+version: '3.8'
+
+services:
+  # MySQL Database
+  mysql:
+    image: mysql:8.0
+    container_name: photo_sharing_mysql
+    restart: always
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root123}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-photo_sharing}
+      MYSQL_USER: ${MYSQL_USER:-photo_user}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-photo_pass123}
+    ports:
+      - "${MYSQL_PORT:-0.0.0.0:3306}:3306"  # Changed from 127.0.0.1 to 0.0.0.0
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./init.sql:/docker-entrypoint-initdb.d/init.sql
+    networks:
+      - photo_network
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p${MYSQL_ROOT_PASSWORD:-root123}"]
+      timeout: 20s
+      retries: 10
+      interval: 5s
+
+  # PHP Apache Web Server
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: photo_sharing_web
+    restart: always
+    ports:
+      - "${WEB_PORT:-0.0.0.0:80}:80"
+    volumes:
+      - ./:/var/www/html
+      - uploads_data:/var/www/html/uploads
+    depends_on:
+      mysql:
+        condition: service_healthy
+    networks:
+      - photo_network
+    environment:
+      - DB_HOST=mysql
+      - DB_USER=${MYSQL_USER:-photo_user}
+      - DB_PASS=${MYSQL_PASSWORD:-photo_pass123}
+      - DB_NAME=${MYSQL_DATABASE:-photo_sharing}
+
+  # phpMyAdmin (Optional - untuk manage database)
+  phpmyadmin:
+    image: phpmyadmin/phpmyadmin
+    container_name: photo_sharing_phpmyadmin
+    restart: always
+    environment:
+      PMA_HOST: mysql
+      PMA_PORT: 3306
+      PMA_USER: ${MYSQL_USER:-photo_user}
+      PMA_PASSWORD: ${MYSQL_PASSWORD:-photo_pass123}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root123}
+    ports:
+      - "${PHPMYADMIN_PORT:-0.0.0.0:8080}:80"
+    depends_on:
+      - mysql
+    networks:
+      - photo_network
+
+volumes:
+  mysql_data:
+    driver: local
+  uploads_data:
+    driver: local
+
+networks:
+  photo_network:
+    driver: bridge

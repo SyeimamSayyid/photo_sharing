@@ -1,0 +1,11 @@
+.git
+.gitignore
+.env.example
+README.md
+docker-compose.yml
+Dockerfile
+.DS_Store
+Thumbs.db
+*.log
+backups/
+mysql_data/
